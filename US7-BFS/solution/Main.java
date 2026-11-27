@@ -1,57 +1,75 @@
-import java.util.LinkedList;
-import java.util.Queue;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
+import java.util.StringJoiner;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Arrays;
 
-// Demonstrate breadth-first traversal on a small binary tree
 class Main {
-    private static final int ROOT_VALUE = 0;
-    private static final int LEFT_CHILD_VALUE = 1;
-    private static final int RIGHT_CHILD_VALUE = 2;
-    private static final int LEFT_GRANDCHILD_VALUE = 3;
-    private static final int RIGHT_GRANDCHILD_VALUE = 4;
-
-    /**
-     * @brief Build the sample tree and print a BFS traversal
-     *
-     * @param args Command-line arguments
-     */
-    public static void main(String[] args) {
-        Node root = new Node(null, null, ROOT_VALUE);
-        Node left_child = new Node(null, null, LEFT_CHILD_VALUE);
-        Node right_child = new Node(null, null, RIGHT_CHILD_VALUE);
-        Node left_grandchild = new Node(null, null, LEFT_GRANDCHILD_VALUE);
-        Node right_grandchild = new Node(null, null, RIGHT_GRANDCHILD_VALUE);
-
-        root.left = left_child;
-        root.right = right_child;
-        left_child.left = left_grandchild;
-        left_child.right = right_grandchild;
-
-        breadthFirstSearch(root);
+    private static int integer(Scanner input) {
+        if (!input.hasNextInt()) {
+            throw new IllegalArgumentException("Expected an integer");
+        }
+        return input.nextInt();
     }
 
-    /**
-     * @brief Print each tree value using iterative BFS
-     *
-     * @param root Starting node for the traversal
-     */
-    public static void breadthFirstSearch(Node root) {
-        Queue<Node> node_queue = new LinkedList<Node>();
-        node_queue.add(root);
-        root.visited = true;
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(System.in)) {
+            int vertices = integer(input);
+            int edges = integer(input);
+            int start = integer(input);
+            if (vertices < 1 || vertices > 10_000 || edges < 0 || edges > 30_000
+                    || start < 0 || start >= vertices) {
+                throw new IllegalArgumentException("Invalid graph size or start");
+            }
+            List<List<Integer>> graph = new ArrayList<>();
+            for (int vertex = 0; vertex < vertices; vertex++) {
+                graph.add(new ArrayList<>());
+            }
+            for (int edge = 0; edge < edges; edge++) {
+                int from = integer(input);
+                int to = integer(input);
+                if (from < 0 || from >= vertices || to < 0 || to >= vertices) {
+                    throw new IllegalArgumentException("Invalid edge endpoint");
+                }
+                graph.get(from).add(to);
+            }
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected input after the last edge");
+            }
 
-        // Process nodes until the queue is empty
-        while (!node_queue.isEmpty()) {
-            Node current_node = node_queue.poll();
-            System.out.println(current_node.value);
+            StringJoiner output = new StringJoiner(" ");
+            for (int value : distances(graph, start)) {
+                output.add(Integer.toString(value));
+            }
+            System.out.println(output);
+        } catch (IllegalArgumentException | UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
+    }
 
-            // Visit each unvisited child node
-            for (Node child : current_node.getChildren()) {
-                // Skip null children and nodes already reached
-                if (child != null && !child.visited) {
-                    child.visited = true;
-                    node_queue.add(child);
+    static List<Integer> distances(List<List<Integer>> graph, int start) {
+        int[] distances = new int[graph.size()];
+        Arrays.fill(distances, -1);
+        Deque<Integer> pending = new ArrayDeque<>();
+        distances[start] = 0;
+        pending.addLast(start);
+
+        while (!pending.isEmpty()) {
+            int vertex = pending.removeFirst();
+            for (int next : graph.get(vertex)) {
+                if (distances[next] == -1) {
+                    distances[next] = distances[vertex] + 1;
+                    pending.addLast(next);
                 }
             }
         }
+        List<Integer> result = new ArrayList<>();
+        for (int distance : distances) {
+            result.add(distance);
+        }
+        return result;
     }
 }
