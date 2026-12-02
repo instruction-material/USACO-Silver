@@ -1,95 +1,82 @@
-import java.io.*;
-import java.util.*;
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        // read input (A=0, C=1, T=2, G=3)
-        BufferedReader br = new BufferedReader(new FileReader("cownomics.in"));
-        StringTokenizer st = new StringTokenizer(br.readLine());
-        int N = Integer.parseInt(st.nextToken());
-        int M = Integer.parseInt(st.nextToken());
-
-        int[][] spottyCows = new int[N][M];
-        for (int i = 0; i < N; i++) {
-            String line = br.readLine();
-            for (int j = 0; j < M; j++) {
-                if (line.charAt(j) == 'A') {
-                    spottyCows[i][j] = 0;
-                } else if (line.charAt(j) == 'C') {
-                    spottyCows[i][j] = 1;
-                } else if (line.charAt(j) == 'T') {
-                    spottyCows[i][j] = 2;
-                } else {
-                    spottyCows[i][j] = 3;
+    private static int[][] readGroup(Scanner input, int cows, int columns) {
+        int[][] group = new int[cows][columns];
+        for (int i = 0; i < cows; i++) {
+            String row = input.next();
+            if (row.length() != columns) {
+                throw new IllegalArgumentException("Incorrect row length");
+            }
+            for (int c = 0; c < columns; c++) {
+                int base = "ACGT".indexOf(row.charAt(c));
+                if (base < 0) {
+                    throw new IllegalArgumentException("Expected A, C, G or T");
                 }
+                group[i][c] = base;
             }
         }
+        return group;
+    }
 
-        int[][] plainCows = new int[N][M];
-        for (int i = 0; i < N; i++) {
-            String line = br.readLine();
-            for (int j = 0; j < M; j++) {
-                if (line.charAt(j) == 'A') {
-                    plainCows[i][j] = 0;
-                } else if (line.charAt(j) == 'C') {
-                    plainCows[i][j] = 1;
-                } else if (line.charAt(j) == 'T') {
-                    plainCows[i][j] = 2;
-                } else {
-                    plainCows[i][j] = 3;
-                }
-            }
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
         }
+        return value;
+    }
 
-        br.close();
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("cownomics.in"))))) {
+            int cows = read(input, 1, 500, "cow count per group");
+            int columns = read(input, 3, 50, "column count");
+            int[][] spotted = readGroup(input, cows, columns);
+            int[][] plain = readGroup(input, cows, columns);
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            Files.writeString(Path.of("cownomics.out"), distinguishingTriples(spotted, plain) + "\n");
+        } catch (IOException | IllegalArgumentException | NoSuchElementException |
+                 UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
+    }
 
-        // test each group of 3 cows
-        int numGroups = 0;
-
-        for (int i = 0; i < M; i++) {
-            for (int j = i + 1; j < M; j++) {
-                for (int k = j + 1; k < M; k++) {
-                    if (testGroup(i, j, k, N, spottyCows, plainCows)) {
-                        numGroups++;
+    static int distinguishingTriples(int[][] spotted, int[][] plain) {
+        int columns = spotted[0].length;
+        int answer = 0;
+        for (int a = 0; a < columns - 2; a++) {
+            for (int b = a + 1; b < columns - 1; b++) {
+                for (int c = b + 1; c < columns; c++) {
+                    long spottedKeys = 0;
+                    for (int[] row : spotted) {
+                        spottedKeys |= 1L << key(row, a, b, c);
+                    }
+                    boolean disjoint = true;
+                    for (int[] row : plain) {
+                        if ((spottedKeys & (1L << key(row, a, b, c))) != 0) {
+                            disjoint = false;
+                            break;
+                        }
+                    }
+                    if (disjoint) {
+                        answer++;
                     }
                 }
             }
         }
-
-        // write output
-        PrintWriter pw = new PrintWriter(
-            new BufferedWriter(new FileWriter("cownomics.out")));
-        pw.println(numGroups);
-        pw.close();
+        return answer;
     }
 
-    // takes in 3 positions and returns true if these 3 can be used to explain spottiness
-    public static boolean testGroup(int pos1, int pos2, int pos3, int N,
-                                    int[][] spottyCows, int[][] plainCows) {
-        // track which groups of 3 bases we see in the spotty cows by computing 16*base1 + 4*base2 + base3 and storing these numbers in a HashSet
-        HashSet<Integer> nums = new HashSet<Integer>();
-        for (int i = 0; i < N; i++) {
-            nums.add(spottyCows[i][pos1] * 16 + spottyCows[i][pos2] * 4 +
-                     spottyCows[i][pos3]);
-        }
-
-        // now go through the plain cows, and if any of these numbers match, then this group doesn't work
-        for (int i = 0; i < N; i++) {
-            int num = plainCows[i][pos1] * 16 + plainCows[i][pos2] * 4 +
-                      plainCows[i][pos3];
-            if (nums.contains(num)) {
-                return false;
-            }
-        }
-
-        return true;
+    private static int key(int[] row, int a, int b, int c) {
+        return (row[a] * 4 + row[b]) * 4 + row[c];
     }
 }

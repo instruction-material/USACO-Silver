@@ -1,81 +1,74 @@
-// http://www.usaco.org/index.php?page=viewproblem2&cpid=738
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
+import java.util.Arrays;
+import java.util.Comparator;
 
-import java.io.*;
-import java.util.*;
-
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        // read input
-        BufferedReader br = new BufferedReader(new FileReader("pairup.in"));
-        int N = Integer.parseInt(br.readLine());
+    record Group(int count, int output) {}
 
-        int[][] cows = new int[N][2];
-        for (int i = 0; i < N; i++) {
-            StringTokenizer st = new StringTokenizer(br.readLine());
-            cows[i][0] = Integer.parseInt(st.nextToken());
-            cows[i][1] = Integer.parseInt(st.nextToken());
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
+        }
+        return value;
+    }
+
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("pairup.in"))))) {
+            int size = read(input, 1, 100_000, "group count");
+            Group[] groups = new Group[size];
+            long total = 0;
+            for (int i = 0; i < size; i++) {
+                int count = read(input, 0, 1_000_000_000, "group size");
+                int output = read(input, 1, 1_000_000_000, "milk output");
+                groups[i] = new Group(count, output);
+                total += count;
+            }
+            if (total > 1_000_000_000 || total % 2 != 0) {
+                throw new IllegalArgumentException("Expected an even cow count at most 1000000000");
+            }
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            Files.writeString(Path.of("pairup.out"), minimumMaximum(groups) + "\n");
+        } catch (IOException | IllegalArgumentException | NoSuchElementException |
+                 UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
+    }
+
+    static long minimumMaximum(Group[] groups) {
+        Arrays.sort(groups, Comparator.comparingInt(Group::output));
+        int[] remaining = new int[groups.length];
+        for (int i = 0; i < groups.length; i++) {
+            remaining[i] = groups[i].count;
         }
 
-        br.close();
-
-        // sort by milk output
-        Arrays.sort(cows, new Comparator<int[]>() {
-            @Override
-            public int compare(int[] arr1, int[] arr2) {
-                Integer milkAmt = arr1[1];
-                Integer milkAmt2 = arr2[1];
-                return milkAmt.compareTo(milkAmt2);
-            }
-        });
-
-        // match up pairs, starting from the smallest and greatest production
-
-        int startIndex = 0;
-        int endIndex = cows.length - 1;
-        int minMilkTime = 0;
-
-        while (true) {
-            // find whether the cows at the startIndex or the endIndex will be completely paired off
-            if (cows[startIndex][0] < cows[endIndex][0]) {
-                // this means the startIndex cows will be completely paired off
-                int milkTime = cows[startIndex][1] + cows[endIndex][1];
-                minMilkTime = Math.max(milkTime, minMilkTime);
-                cows[endIndex][0] -= cows[startIndex][0];
-                startIndex++;
-            } else if (cows[startIndex][0] > cows[endIndex][0]) {
-                // this means the endIndex cows will be completely paired off
-                int milkTime = cows[startIndex][1] + cows[endIndex][1];
-                minMilkTime = Math.max(milkTime, minMilkTime);
-                cows[startIndex][0] -= cows[endIndex][0];
-                endIndex--;
+        int left = 0;
+        int right = groups.length - 1;
+        long answer = 0;
+        while (left < right) {
+            if (remaining[left] == 0) {
+                left++;
+            } else if (remaining[right] == 0) {
+                right--;
             } else {
-                // this means the cows were paired off perfectly
-                int milkTime = cows[startIndex][1] + cows[endIndex][1];
-                minMilkTime = Math.max(milkTime, minMilkTime);
-                startIndex++;
-                endIndex--;
-            }
-
-            if (startIndex == endIndex) {
-                // pair off the remainining cows
-                int milkTime = cows[startIndex][1] / 2;
-                minMilkTime = Math.max(milkTime, minMilkTime);
-                break;
+                int pairs = Math.min(remaining[left], remaining[right]);
+                answer = Math.max(answer, (long) groups[left].output + groups[right].output);
+                remaining[left] -= pairs;
+                remaining[right] -= pairs;
             }
         }
-
-        // write output
-        PrintWriter pw =
-            new PrintWriter(new BufferedWriter(new FileWriter("pairup.out")));
-        pw.println(minMilkTime);
-        pw.close();
+        if (remaining[left] > 0) {
+            answer = Math.max(answer, 2L * groups[left].output);
+        }
+        return answer;
     }
 }
