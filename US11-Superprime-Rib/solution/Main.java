@@ -1,79 +1,68 @@
-/*
-ID: roobeel1
-LANG: JAVA
-TASK: sprime
-*/
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
+import java.util.ArrayList;
+import java.util.List;
 
-import java.io.*;
-import java.util.*;
-
-class sprime {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        // read input
-        BufferedReader br = new BufferedReader(new FileReader("sprime.in"));
-        int n = Integer.parseInt(br.readLine());
-        br.close();
-
-        // recursively generate potential superprimes
-        ArrayList<Integer> superprimes = generateSuperprimes(n);
-
-        // output answer
-        PrintWriter pw =
-            new PrintWriter(new BufferedWriter(new FileWriter("sprime.out")));
-        for (int num : superprimes) {
-            pw.println(num);
+class Main {
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
         }
-        pw.close();
+        return value;
     }
 
-    // wrapper method for recursion
-    public static ArrayList<Integer> generateSuperprimes(int numDigits) {
-        // pass in one-digit primes into recursive method
-        ArrayList<Integer> startingNums = new ArrayList<Integer>();
-        startingNums.add(2);
-        startingNums.add(3);
-        startingNums.add(5);
-        startingNums.add(7);
-        ArrayList<Integer> superprimes = checkNums(startingNums, numDigits, 1);
-        return superprimes;
-    }
-
-    public static ArrayList<Integer> checkNums(ArrayList<Integer> superprimes,
-                                               int goalNumDigits,
-                                               int currNumDigits) {
-        if (goalNumDigits == currNumDigits) {
-            return superprimes;
-        } else {
-            // create new list of superprimes with currNumDigits
-            ArrayList<Integer> newSuperprimes = new ArrayList<Integer>();
-            for (int superprime : superprimes) {
-                for (int i = 1; i <= 9; i += 2) {
-                    int num = Integer.parseInt(Integer.toString(superprime) +
-                                               Integer.toString(i));
-                    if (isPrime(num)) {
-                        newSuperprimes.add(num);
-                    }
-                }
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("sprime.in"))))) {
+            int digits = read(input, 1, 8, "digit count");
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
             }
-
-            return checkNums(newSuperprimes, goalNumDigits, currNumDigits + 1);
+            List<Integer> primes = superprimes(digits);
+            StringBuilder result = new StringBuilder();
+            for (int prime : primes) {
+                result.append(prime).append('\n');
+            }
+            Files.writeString(Path.of("sprime.out"), result.toString());
+        } catch (IOException | IllegalArgumentException | NoSuchElementException |
+                 UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
         }
     }
 
-    public static boolean isPrime(int num) {
-        // check divisors up to sqrt(num)
+    static List<Integer> superprimes(int digits) {
+        List<Integer> primes = new ArrayList<>();
+        for (int first : new int[] {2, 3, 5, 7}) {
+            extend(first, digits - 1, primes);
+        }
+        return primes;
+    }
 
-        for (int i = 2; i <= Math.sqrt(num); i++) {
-            if (num % i == 0) {
+    private static void extend(int prefix, int remaining, List<Integer> primes) {
+        if (remaining == 0) {
+            primes.add(prefix);
+            return;
+        }
+        for (int digit : new int[] {1, 3, 7, 9}) {
+            int candidate = prefix * 10 + digit;
+            if (isPrime(candidate)) {
+                extend(candidate, remaining - 1, primes);
+            }
+        }
+    }
+
+    private static boolean isPrime(int candidate) {
+        for (int divisor = 3; divisor <= candidate / divisor; divisor += 2) {
+            if (candidate % divisor == 0) {
                 return false;
             }
         }
-
         return true;
     }
 }

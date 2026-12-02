@@ -1,84 +1,61 @@
-/*
-ID: roobeel1
-LANG: JAVA
-TASK: sort3
-*/
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-import java.io.*;
-import java.util.*;
-
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        // read input
-        BufferedReader br = new BufferedReader(new FileReader("sort3.in"));
-        int N = Integer.parseInt(br.readLine());
-
-        int[] nums = new int[N];
-        for (int i = 0; i < N; i++) {
-            nums[i] = Integer.parseInt(br.readLine());
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
         }
+        return value;
+    }
 
-        // count the number of 1s, 2s, 3s
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("sort3.in"))))) {
+            int count = read(input, 1, 1000, "sequence length");
+            int[] values = new int[count];
+            for (int i = 0; i < count; i++) {
+                values[i] = read(input, 1, 3, "sequence value");
+            }
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            String result = minimumSwaps(values) + "\n";
+            Files.writeString(Path.of("sort3.out"), result.toString());
+        } catch (IOException | IllegalArgumentException | NoSuchElementException |
+                 UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
+    }
+
+    static int minimumSwaps(int[] values) {
         int[] counts = new int[4];
-        for (int num : nums) {
-            counts[num] += 1;
+        for (int value : values) {
+            counts[value]++;
         }
-
-        // create correctNums
-        int[] correctNums = new int[N];
-        for (int i = 0; i < N; i++) {
-            if (i < counts[1]) {
-                correctNums[i] = 1;
-            } else if (i < counts[1] + counts[2]) {
-                correctNums[i] = 2;
-            } else {
-                correctNums[i] = 3;
+        int[][] misplaced = new int[4][4];
+        int index = 0;
+        for (int target = 1; target <= 3; target++) {
+            for (int end = index + counts[target]; index < end; index++) {
+                misplaced[target][values[index]]++;
             }
         }
 
-        // count the number of 1s, 2s, 3s in the incorrect position
-        // a 2 in swapPos[2][1] means there are two 2s that are in the section of 1s
-        int[][] swapPos = new int[4][4];
-        for (int i = 0; i < N; i++) {
-            swapPos[nums[i]][correctNums[i]] += 1;
-        }
-
-        for (int[] row : swapPos) {
-            for (int num : row) {
-                System.out.print(num);
+        int swaps = 0;
+        int remaining = 0;
+        for (int a = 1; a <= 3; a++) {
+            for (int b = a + 1; b <= 3; b++) {
+                int direct = Math.min(misplaced[a][b], misplaced[b][a]);
+                swaps += direct;
+                remaining += misplaced[a][b] + misplaced[b][a] - direct * 2;
             }
-            System.out.println("");
         }
-
-        // make all the direct swaps that make sense first
-        int numSwaps = 0;
-        int num12 = Math.min(swapPos[1][2], swapPos[2][1]);
-        swapPos[1][2] -= num12;
-        swapPos[2][1] -= num12;
-        int num23 = Math.min(swapPos[2][3], swapPos[3][2]);
-        swapPos[2][3] -= num23;
-        swapPos[3][2] -= num23;
-        int num13 = Math.min(swapPos[1][3], swapPos[3][1]);
-        swapPos[1][3] -= num13;
-        swapPos[3][1] -= num13;
-
-        numSwaps = num12 + num23 + num13;
-
-        // at this point, there are only indirect swaps left, which will take 2 swaps to correct. swapPos[1][2] and swapPos[1][3] capture all of the numbers left that need to be fixed through a series of indirect swaps.
-        numSwaps += 2 * (swapPos[1][2] + swapPos[1][3]);
-
-        // write result
-        PrintWriter out =
-            new PrintWriter(new BufferedWriter(new FileWriter("sort3.out")));
-        out.println(numSwaps);
-        out.close();
+        return swaps + 2 * (remaining / 3);
     }
 }

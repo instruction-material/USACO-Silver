@@ -1,150 +1,92 @@
-/*
-ID: roobeel1
-LANG: JAVA
-TASK: holstein
-*/
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-import java.io.*;
-import java.util.*;
-
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        // read input
-        BufferedReader br = new BufferedReader(new FileReader("holstein.in"));
-        int V = Integer.parseInt(br.readLine());
-
-        int[] vitaminNeeds = new int[V];
-        StringTokenizer st = new StringTokenizer(br.readLine());
-        for (int i = 0; i < V; i++) {
-            vitaminNeeds[i] = Integer.parseInt(st.nextToken());
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
         }
-
-        int G = Integer.parseInt(br.readLine());
-        int[][] vitaminContents = new int[G][V];
-        for (int i = 0; i < G; i++) {
-            st = new StringTokenizer(br.readLine());
-            for (int j = 0; j < V; j++) {
-                vitaminContents[i][j] = Integer.parseInt(st.nextToken());
-            }
-        }
-
-        // try every combination of feeds
-        // feedAmt is an array where 1 means we are using this feed and 0 means we are not using these feed. we'll start by filling it with -1s. combos will store all feedAmt arrays that satisfy the vitamin requirements.
-        int[] feedAmt = new int[G];
-        for (int i = 0; i < G; i++) {
-            feedAmt[i] = -1;
-        }
-        ArrayList<int[]> combos = new ArrayList<int[]>();
-        recur(feedAmt, vitaminNeeds, vitaminContents, combos);
-
-        // sort combos
-        Collections.sort(combos, new Comparator<int[]>() {
-            public int compare(int[] c1, int[] c2) {
-                int numFeeds1 = 0;
-                int numFeeds2 = 0;
-                int sumFeeds1 = 0;
-                int sumFeeds2 = 0;
-
-                for (int i = 0; i < c1.length; i++) {
-                    if (c1[i] == 1) {
-                        numFeeds1++;
-                        sumFeeds1 += i;
-                    }
-                    if (c2[i] == 1) {
-                        numFeeds2++;
-                        sumFeeds2 += i;
-                    }
-                }
-
-                if (numFeeds1 > numFeeds2) {
-                    return 1;
-                } else if (numFeeds1 < numFeeds2) {
-                    return -1;
-                } else if (sumFeeds1 > sumFeeds2) {
-                    return 1;
-                } else if (sumFeeds1 < sumFeeds2) {
-                    return -1;
-                } else {
-                    return 0;
-                }
-            }
-        });
-
-        // output result
-        int[] bestCombo = combos.get(0);
-        int numFeeds = 0;
-        for (int num : bestCombo) {
-            if (num == 1) {
-                numFeeds += 1;
-            }
-        }
-        PrintWriter out =
-            new PrintWriter(new BufferedWriter(new FileWriter("holstein.out")));
-
-        out.print(numFeeds);
-        for (int i = 0; i < bestCombo.length; i++) {
-            if (bestCombo[i] == 1) {
-                out.print(" " + (i + 1));
-            }
-        }
-        out.print("\n");
-
-        out.close();
+        return value;
     }
 
-    public static void recur(int[] feedAmt, int[] vitaminNeeds,
-                             int[][] vitaminContents, ArrayList<int[]> combos) {
-
-        // check if each feedAmt has been set to 0 or 1
-        int indexUnassigned = -1;
-        for (int i = 0; i < feedAmt.length; i++) {
-            if (feedAmt[i] == -1) {
-                indexUnassigned = i;
-                break;
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("holstein.in"))))) {
+            int vitamins = read(input, 1, 25, "vitamin count");
+            int[] requirements = new int[vitamins];
+            for (int i = 0; i < vitamins; i++) {
+                requirements[i] = read(input, 1, 1000, "vitamin requirement");
             }
-        }
-
-        if (indexUnassigned == -1) {
-            // calculate whether this feedAmt combination satisfies the vitamin needs by summing the total vitamin amounts contained in these feeds
-            int[] vitaminAmt = new int[vitaminNeeds.length];
-            int numScoops = 0;
-            int feedTypeSum = 0;
-            for (int i = 0; i < feedAmt.length; i++) {
-                if (feedAmt[i] == 1) {
-                    numScoops++;
-                    feedTypeSum += i;
-                    int feedNum = i;
-                    for (int j = 0; j < vitaminContents[i].length; j++) {
-                        vitaminAmt[j] += vitaminContents[i][j];
-                    }
+            int count = read(input, 1, 15, "feed count");
+            int[][] feeds = new int[count][vitamins];
+            int[] available = new int[vitamins];
+            for (int feed = 0; feed < count; feed++) {
+                for (int v = 0; v < vitamins; v++) {
+                    feeds[feed][v] = read(input, 0, 1000, "feed amount");
+                    available[v] += feeds[feed][v];
                 }
             }
-
-            boolean satisfies = true;
-            for (int i = 0; i < vitaminAmt.length; i++) {
-                if (vitaminAmt[i] < vitaminNeeds[i]) {
-                    satisfies = false;
+            for (int i = 0; i < vitamins; i++) {
+                if (available[i] < requirements[i]) {
+                    throw new IllegalArgumentException("No feed combination meets the requirements");
                 }
             }
-            if (satisfies) {
-                combos.add(feedAmt.clone());
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
             }
-
-        } else {
-            // continue assigning feedAmt
-            feedAmt[indexUnassigned] = 1;
-            recur(feedAmt, vitaminNeeds, vitaminContents, combos);
-            feedAmt[indexUnassigned] = 0;
-            recur(feedAmt, vitaminNeeds, vitaminContents, combos);
-            feedAmt[indexUnassigned] = -1;
+            int[] feedsToUse = minimumFeedSet(requirements, feeds);
+            StringBuilder result = new StringBuilder().append(feedsToUse.length);
+            for (int feed : feedsToUse) {
+                result.append(' ').append(feed);
+            }
+            result.append('\n');
+            Files.writeString(Path.of("holstein.out"), result.toString());
+        } catch (IOException | IllegalArgumentException | NoSuchElementException |
+                 UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
         }
+    }
+
+    static int[] minimumFeedSet(int[] requirements, int[][] feeds) {
+        int[] totals = new int[requirements.length];
+        for (int count = 1; count <= feeds.length; count++) {
+            int[] chosen = new int[count];
+            if (findSet(requirements, feeds, totals, chosen, 0, 0)) {
+                return chosen;
+            }
+        }
+        throw new IllegalStateException("The input guarantees an adequate feed set");
+    }
+
+    private static boolean findSet(int[] requirements, int[][] feeds, int[] totals,
+                                   int[] chosen, int depth, int next) {
+        if (depth == chosen.length) {
+            for (int v = 0; v < requirements.length; v++) {
+                if (totals[v] < requirements[v]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        int last = feeds.length - (chosen.length - depth);
+        for (int feed = next; feed <= last; feed++) {
+            chosen[depth] = feed + 1;
+            for (int v = 0; v < totals.length; v++) {
+                totals[v] += feeds[feed][v];
+            }
+            if (findSet(requirements, feeds, totals, chosen, depth + 1, feed + 1)) {
+                return true;
+            }
+            for (int v = 0; v < totals.length; v++) {
+                totals[v] -= feeds[feed][v];
+            }
+        }
+        return false;
     }
 }
