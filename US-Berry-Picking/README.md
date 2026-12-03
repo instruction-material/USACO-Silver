@@ -1,10 +1,11 @@
-# US Berry Picking
+# Berry Picking
 
-Canonical source repository: `USACO-Silver`
+[January 2020 USACO Silver, problem 1](https://usaco.org/index.php?page=viewproblem2&cpid=990)
 
-This project was migrated from the legacy direct-source layout on 2026-05-14. The original files are preserved under `solution/` as the current solution/reference snapshot.
+Read N, even K, and the N tree yields from berries.in. N, K and each yield are at most 1,000. Each of the K baskets can contain berries from one tree, and some baskets may be empty. Elsie receives the largest K/2 baskets. Maximize the total in the remaining K/2 baskets and write that number to berries.out.
 
-## Structure
+Try each positive size b for the smallest basket that Elsie receives. A tree with x berries can supply x divided by b whole baskets, with x modulo b berries left. Reserve half the baskets for Elsie. Fill the remaining slots with as many size-b baskets as possible, then take the largest remainders. Empty slots contribute zero. Once the total number of size-b baskets falls below K/2, larger sizes are also infeasible.
 
-- `solution/` contains the migrated source files.
-- `starter/` is present to keep the course wrapper shape consistent; add a distinct starter snapshot there when one is available.
+For the practice input [6, 4] with four baskets, try b = 3. There are three whole baskets and one remainder of 1. Two whole baskets go to Elsie, and Bessie keeps 3 + 1 = 4. Compare with b = 2 and explain why b = 4 earns fewer. Check one tree with more baskets than berries. For a tiny case, enumerate the ways of splitting each tree and retain the best sum of the lower half.
+
+The learner and reference folders contain the same practice input and expected answer. Complete and test the learner version before consulting the reference.

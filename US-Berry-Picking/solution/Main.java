@@ -1,92 +1,71 @@
-// http://www.usaco.org/index.php?page=viewproblem2&cpid=990
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-import java.io.*;
-import java.util.*;
-
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        // read input
-        BufferedReader br = new BufferedReader(new FileReader("berries.in"));
-        StringTokenizer st = new StringTokenizer(br.readLine());
-        int N = Integer.parseInt(st.nextToken());
-        int K = Integer.parseInt(st.nextToken());
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
+        }
+        return value;
+    }
 
-        int[] trees = new int[N];
-        st = new StringTokenizer(br.readLine());
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("berries.in"))))) {
+            int count = read(input, 1, 1000, "tree count");
+            int baskets = read(input, 2, 1000, "basket count");
+            if (baskets % 2 != 0) {
+                throw new IllegalArgumentException("The basket count must be even");
+            }
+            int[] trees = new int[count];
+            for (int i = 0; i < count; i++) {
+                trees[i] = read(input, 1, 1000, "berry count");
+            }
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            String answer = maximumBerries(trees, baskets) + "\n";
+            Files.writeString(Path.of("berries.out"), answer);
+        } catch (IOException | IllegalArgumentException | NoSuchElementException |
+                 UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
+    }
 
-        for (int i = 0; i < N; i++) {
-            trees[i] = Integer.parseInt(st.nextToken());
+    static int maximumBerries(int[] trees, int baskets) {
+        int maximum = 0;
+        for (int berries : trees) {
+            maximum = Math.max(maximum, berries);
         }
 
-        Arrays.sort(trees);
-
-        br.close();
-
-        // in this problem, we have K baskets and we can put any number of berries from a single tree into each basket. Elsie gets the K/2 largest baskets, and Bessie gets the rest. we are calculating the maximum number of berries Bessie can get.
-        // to do this, we can simulate the number of berries in each of Elsie's buckets (starting from 1) until we get to some number we cannot achieve, and always calculate the most Bessie can get in this scenario
-
-        int numBerriesPerElsieBasket = 0;
-        int answer = 0;
-
-        while (true) {
-            numBerriesPerElsieBasket++;
-
-            int[] treesAfterBessie = trees.clone();
-
-            // calculate the number of baskets we can fill with numBerriesPerElsieBasket
-            int numBasketsFillable = 0;
-            for (int i = 0; i < trees.length; i++) {
-                if (trees[i] >= numBerriesPerElsieBasket) {
-                    numBasketsFillable += trees[i] / numBerriesPerElsieBasket;
-                    treesAfterBessie[i] %= numBerriesPerElsieBasket;
-                }
-                treesAfterBessie[i] *= -1; // so we can sort in descending order
+        int half = baskets / 2;
+        int best = 0;
+        for (int size = 1; size <= maximum; size++) {
+            int[] remainders = new int[size];
+            int whole = 0;
+            for (int berries : trees) {
+                whole += berries / size;
+                remainders[berries % size]++;
             }
-
-            // if numBasketsFillable < K/2, then we can stop
-            if (numBasketsFillable < K / 2) {
+            if (whole < half) {
                 break;
             }
 
-            // if numBasketsFillable >= K, then we know we can fill all of the baskets with numBerriesPerElsieBasket, which means Bessie and Elsie can get the same number of berries in this scenario
-            if (numBasketsFillable >= K) {
-                answer = Math.max(answer, numBerriesPerElsieBasket * K / 2);
-                continue;
+            int bestAtSize = (Math.min(whole, baskets) - half) * size;
+            int remaining = baskets - whole;
+            for (int berries = size - 1; berries > 0 && remaining > 0; berries--) {
+                int used = Math.min(remaining, remainders[berries]);
+                bestAtSize += used * berries;
+                remaining -= used;
             }
-
-            // here, we know we can fill (numBasketsFillable-K/2) of Bessie's baskets with numBerriesPerElsieBasket. the remaining ones (which is K-numBasketsFillable baskets) have to filled with the berries in the treesAfterBessie array (but we can only take up to numBerriesPerElsieBasket from each tree)
-
-            // if the number of trees is already less than K-numBasketsFillable, then we know this scenario will not work
-            if (N < K - numBasketsFillable) {
-                break;
-            }
-
-            Arrays.sort(treesAfterBessie);
-
-            int bessieMax =
-                (numBasketsFillable - K / 2) * numBerriesPerElsieBasket;
-            for (int i = 0; i < K - numBasketsFillable; i++) {
-                int numBerries =
-                    -treesAfterBessie
-                        [i]; // remember that the values in this array are negative
-                bessieMax += Math.min(numBerries, numBerriesPerElsieBasket);
-            }
-
-            answer = Math.max(answer, bessieMax);
+            best = Math.max(best, bestAtSize);
         }
-
-        // write output
-        PrintWriter pw =
-            new PrintWriter(new BufferedWriter(new FileWriter("berries.out")));
-        pw.println(answer);
-        pw.close();
+        return best;
     }
 }
