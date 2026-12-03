@@ -1,10 +1,11 @@
-# US22 Hoof Paper Scissors
+# Hoof, Paper, Scissors
 
-Canonical source repository: `USACO-Silver`
+[January 2017 USACO Silver, problem 2](https://usaco.org/index.php?page=viewproblem2&cpid=691)
 
-This project was migrated from the legacy direct-source layout on 2026-05-14. The original files are preserved under `solution/` as the current solution/reference snapshot.
+Read N (1 through 100,000) from hps.in, followed by the N opponent gestures H, P or S. Hoof beats scissors, scissors beats paper, and paper beats hoof. A tie earns zero wins. Choose a gesture for each round with at most one change. Write the maximum number of wins to hps.out.
 
-## Structure
+A split after k rounds divides the game into the first k rounds and the rest. For either segment, playing the gesture that beats the opponent's most frequent choice wins exactly that frequency. Add the two largest counts to score the split. Include a split with an empty segment to allow playing the same gesture throughout.
 
-- `solution/` contains the migrated source files.
-- `starter/` is present to keep the course wrapper shape consistent; add a distinct starter snapshot there when one is available.
+For H, H, P, P, S, split after the second round. Play paper against the two hoof gestures, then scissors against the two paper gestures. This wins four rounds. Trace the counts when the split moves from two rounds to three and compare the score. Test a single round, all identical gestures and a case with tied counts. On a short input, independently try each of the nine gesture pairs at every split and compare the best score.
+
+The two Java 17 folders include the same practice input and expected answer. Complete the starter and check its answer before comparing it with the reference.
