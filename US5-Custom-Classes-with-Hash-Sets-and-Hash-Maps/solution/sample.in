@@ -1,0 +1,8 @@
+7
+ADD Mira Park 8 Brook
+ADD Mira Reed 8 Vale
+SIZE
+LOOKUP Mira 8
+LOOKUP Mira 9
+ADD Mira Park 9 Lake
+SIZE

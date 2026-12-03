@@ -1,10 +1,13 @@
-# US5 Custom Classes with Hash Sets and Hash Maps
+# Custom Classes with HashSets and HashMaps
 
-Canonical source repository: `USACO-Silver`
+In this exercise a student's key is their first name and grade. Two student objects with that key are equal, even if their last names differ. Equal objects must have equal hash codes. The key fields are immutable while stored in a set or map.
 
-This project was migrated from the legacy direct-source layout on 2026-05-14. The original files are preserved under `solution/` as the current solution/reference snapshot.
+Read Q (1 through 10,000) and then Q commands from standard input. A name or school is a single word, and grades are integers from 1 through 12.
 
-## Structure
+- `ADD first last grade school` stores or updates the student's school. Print NEW when adding a new key and UPDATED otherwise.
+- `LOOKUP first grade` prints the current school or UNKNOWN.
+- `SIZE` prints the number of distinct keys.
 
-- `solution/` contains the migrated source files.
-- `starter/` is present to keep the course wrapper shape consistent; add a distinct starter snapshot there when one is available.
+Start with Mira Park in grade 8 at Brook. Adding Mira Reed in grade 8 at Vale keeps a single key and changes the lookup to Vale. Adding Mira in grade 9 creates a second key. Explain how one key can retrieve a value when the query supplies no last name. Use a short list searched by first name and grade as an independent check.
+
+Each Java 17 folder has a practice input and its exact expected result. Complete a learner attempt and check a changed case before consulting the reference.

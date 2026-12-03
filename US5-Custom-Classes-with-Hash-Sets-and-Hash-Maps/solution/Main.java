@@ -1,86 +1,82 @@
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.io.BufferedInputStream;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
+        }
+        return value;
+    }
+
     public static void main(String[] args) {
-        Student s1 = new Student("Frank", "Ocean", 10);
-        Student s2 = new Student("Janelle", "Monae", 12);
-        Student s3 = new Student("Hayley", "Kiyoko", 8);
-        Student s4 = new Student("Kehlani", "Parrish", 9);
-        Student s5 = new Student("Melissa", "Jefferson", 11);
-        Student s6 = new Student("Hayley", "Kiyoko", 8);
-        Student s7 = new Student("Hayley", "Williams", 8);
-
-        HashSet<Student> setStudents = new HashSet<Student>();
-        setStudents.add(s1);
-        setStudents.add(s2);
-        setStudents.add(s3);
-        setStudents.add(s4);
-        setStudents.add(s5);
-        // Because .equals() will return true when comparing s6 and s3, this will be a no-op
-        setStudents.add(s6);
-        System.out.println(setStudents);
-
-        HashMap<Student, String> studentToSchoolMap =
-            new HashMap<Student, String>();
-        studentToSchoolMap.put(s1, "Channel Orange School");
-        studentToSchoolMap.put(s2, "Pink School");
-        studentToSchoolMap.put(s3, "The Curious School");
-        // .equals() will return true when comparing s7 and s3, so the s7-"Airplane School" key-value pair will replace the s3-"The Curious School" pair
-        studentToSchoolMap.put(s7, "Airplane School");
-        System.out.println(studentToSchoolMap);
-
-        studentToSchoolMap.put(s4, "Distraction School");
-        studentToSchoolMap.put(s5, "Truth Hurts School");
-        // Similarly, because .equals() will return true when comparing s6 and s7, they are treated as the same key, and this will replace the s7-"Airplane School" key-value pair;
-        studentToSchoolMap.put(s6, "I Wish School");
-        System.out.println(studentToSchoolMap);
-    }
-}
-
-class Student {
-    String firstName;
-    String lastName;
-    int grade;
-
-    public Student(String firstName, String lastName, int grade) {
-        this.firstName = firstName;
-        this.lastName = lastName;
-        this.grade = grade;
+        try (Scanner input = new Scanner(new BufferedInputStream(System.in))) {
+            int count = read(input, 1, 10_000, "command count");
+            String[] commands = new String[count];
+            Student[] students = new Student[count];
+            String[] schools = new String[count];
+            for (int i = 0; i < count; i++) {
+                commands[i] = input.next();
+                switch (commands[i]) {
+                    case "ADD" -> {
+                        String first = input.next();
+                        String last = input.next();
+                        students[i] = new Student(first, last, read(input, 1, 12, "grade"));
+                        schools[i] = input.next();
+                    }
+                    case "LOOKUP" -> students[i] = new Student(
+                            input.next(), "", read(input, 1, 12, "grade"));
+                    case "SIZE" -> { }
+                    default -> throw new IllegalArgumentException("Unknown command: " + commands[i]);
+                }
+            }
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            System.out.print(process(commands, students, schools));
+        } catch (IllegalArgumentException | NoSuchElementException | UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
     }
 
-    @Override
-    public boolean equals(Object o) {
-        if (o == this)
-            return true;
-        if (!(o instanceof Student)) {
-            return false;
+    private record Student(String first, String last, int grade) {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Student student
+                    && grade == student.grade && first.equals(student.first);
         }
 
-        Student other = (Student)o;
-        return firstName.equals(other.firstName) &&
-            // Uncomment out the line below if we want equality to be defined as having identical last names as well
-            // lastName.equals(other.lastName) &&
-            grade == other.grade;
+        @Override
+        public int hashCode() {
+            return Objects.hash(first, grade);
+        }
     }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(firstName, grade);
-
-        // Comment out the above line and ucomment out the line below if we want equality to be defined as having identical last names as well
-        // return Objects.hash(firstName, lastName, grade);
-    }
-
-    public String toString() {
-        return "\'Name: " + firstName + " " + lastName + " | Grade: " + grade +
-            "\'";
+    private static String process(String[] commands, Student[] students, String[] schools) {
+        Set<Student> roster = new HashSet<>();
+        Map<Student, String> schoolByStudent = new HashMap<>();
+        StringBuilder answer = new StringBuilder();
+        for (int i = 0; i < commands.length; i++) {
+            Student student = students[i];
+            switch (commands[i]) {
+                case "ADD" -> {
+                    answer.append(roster.add(student) ? "NEW" : "UPDATED");
+                    schoolByStudent.put(student, schools[i]);
+                }
+                case "LOOKUP" -> answer.append(schoolByStudent.getOrDefault(student, "UNKNOWN"));
+                case "SIZE" -> answer.append(roster.size());
+                default -> throw new IllegalArgumentException("Unknown command");
+            }
+            answer.append('\n');
+        }
+        return answer.toString();
     }
 }

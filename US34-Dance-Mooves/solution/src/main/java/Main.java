@@ -1,67 +1,89 @@
-// Adapted from USACO
+import java.util.ArrayList;
+import java.util.List;
+import java.io.BufferedInputStream;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.util.*;
-
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
-public class Main {
-
-    /**
-     * @brief Read input, compute the answer, and write output
-     *
-     * @param args Command-line arguments
-     */
-    public static void main(String[] args) throws IOException {
-        BufferedReader in =
-            new BufferedReader(new InputStreamReader(System.in));
-        StringTokenizer tokenizer = new StringTokenizer(in.readLine());
-        int n = Integer.parseInt(tokenizer.nextToken());
-        int k = Integer.parseInt(tokenizer.nextToken());
-        int[] cows = new int[n + 1];
-        List<Integer>[] viewed = new List[n + 1];
-        for (int j = 1; j <= n; j++) {
-            cows[j] = j;
-            viewed[j] = new ArrayList<>();
-            viewed[j].add(j);
+class Main {
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
         }
-        for (long t = 1; t <= k; t++) {
-            tokenizer = new StringTokenizer(in.readLine());
-            int a = Integer.parseInt(tokenizer.nextToken());
-            int b = Integer.parseInt(tokenizer.nextToken());
-            int c = cows[a];
-            int d = cows[b];
-            cows[a] = d;
-            cows[b] = c;
-            viewed[cows[a]].add(a);
-            viewed[cows[b]].add(b);
-        }
-        int[] answer = new int[n + 1];
-        for (int r = 1; r <= n; r++) {
-            if (cows[r] != 0) {
-                List<Integer> cycle = new ArrayList<>();
-                int j = r;
-                while (cows[j] != 0) {
-                    cycle.add(j);
-                    j = cows[j];
-                    cows[cycle.get(cycle.size() - 1)] = 0;
-                }
-                Set<Integer> viewedHere = new HashSet<>();
-                for (int cow : cycle) {
-                    viewedHere.addAll(viewed[cow]);
-                }
-                for (int cow : cycle) {
-                    answer[cow] = viewedHere.size();
-                }
+        return value;
+    }
+
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(System.in))) {
+            int cows = read(input, 2, 100_000, "position count");
+            int swaps = read(input, 1, 200_000, "swap count");
+            int[] first = new int[swaps];
+            int[] second = new int[swaps];
+            for (int i = 0; i < swaps; i++) {
+                first[i] = read(input, 1, cows, "left position") - 1;
+                second[i] = read(input, first[i] + 2, cows, "right position") - 1;
             }
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            StringBuilder answer = new StringBuilder();
+            for (int count : visits(cows, first, second)) {
+                answer.append(count).append('\n');
+            }
+            System.out.print(answer);
+        } catch (IllegalArgumentException | NoSuchElementException | UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
         }
-        StringBuilder out = new StringBuilder();
-        for (int j = 1; j <= n; j++) {
-            out.append(answer[j]).append('\n');
+    }
+
+    static int[] visits(int cows, int[] first, int[] second) {
+        List<List<Integer>> paths = new ArrayList<>(cows);
+        int[] occupant = new int[cows];
+        for (int cow = 0; cow < cows; cow++) {
+            occupant[cow] = cow;
+            List<Integer> path = new ArrayList<>();
+            path.add(cow);
+            paths.add(path);
         }
-        System.out.print(out);
+        for (int i = 0; i < first.length; i++) {
+            int a = first[i];
+            int b = second[i];
+            int cowA = occupant[a];
+            int cowB = occupant[b];
+            occupant[a] = cowB;
+            occupant[b] = cowA;
+            paths.get(cowA).add(b);
+            paths.get(cowB).add(a);
+        }
+        int[] next = new int[cows];
+        for (int position = 0; position < cows; position++) {
+            next[occupant[position]] = position;
+        }
+
+        int[] answer = new int[cows];
+        int[] unionMark = new int[cows];
+        for (int start = 0; start < cows; start++) {
+            if (answer[start] != 0) {
+                continue;
+            }
+            int count = 0;
+            int cow = start;
+            int marker = start + 1;
+            do {
+                for (int position : paths.get(cow)) {
+                    if (unionMark[position] != marker) {
+                        unionMark[position] = marker;
+                        count++;
+                    }
+                }
+                cow = next[cow];
+            } while (cow != start);
+            do {
+                answer[cow] = count;
+                cow = next[cow];
+            } while (cow != start);
+        }
+        return answer;
     }
 }

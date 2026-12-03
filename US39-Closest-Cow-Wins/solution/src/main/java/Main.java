@@ -1,128 +1,95 @@
-// adapted from USACO solution
-
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Map;
-import java.util.StringTokenizer;
-import java.util.TreeMap;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.io.BufferedInputStream;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
-public class Main {
-
-    /**
-     * @brief Read input, compute the answer, and write output
-     *
-     * @param args Command-line arguments
-     */
-    public static void main(String[] args) throws IOException {
-        BufferedReader in =
-            new BufferedReader(new InputStreamReader(System.in));
-        StringTokenizer tokenizer = new StringTokenizer(in.readLine());
-
-        int k = Integer.parseInt(tokenizer.nextToken());
-        int m = Integer.parseInt(tokenizer.nextToken());
-        int n = Integer.parseInt(tokenizer.nextToken());
-
-        // store patches with locations and tastiness
-        Patch[] patches = new Patch[k];
-        for (int j = 0; j < k; j++) {
-            tokenizer = new StringTokenizer(in.readLine());
-            int location = Integer.parseInt(tokenizer.nextToken());
-            long tastiness = Long.parseLong(tokenizer.nextToken());
-            patches[j] = new Patch(location, tastiness);
+class Main {
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
         }
-
-        // sort patches by location
-        Arrays.sort(patches);
-
-        // calculate prefix sum of tastiness for patches
-        long[] tastinessSums = new long[k + 1];
-        for (int j = 0; j < k; j++) {
-            tastinessSums[j + 1] = tastinessSums[j] + patches[j].tastiness;
-        }
-
-        // array to store locations of Farmer Nhoj's cows
-        Integer[] nhojCows = new Integer[m];
-        for (int j = 0; j < m; j++) {
-            nhojCows[j] = Integer.parseInt(in.readLine());
-        }
-
-        // sort Farmer Nhoj's cows
-        Arrays.sort(nhojCows);
-
-        // create TreeMap for efficient search and insertion
-        TreeMap<Integer, Integer> nhojCowsTreeMap = new TreeMap<>();
-        for (int j = 0; j < m; j++) {
-            nhojCowsTreeMap.put(nhojCows[j], j);
-        }
-
-        // create TreeMap for efficient search of patches
-        TreeMap<Integer, Integer> patchTreeMap = new TreeMap<>();
-        for (int j = 0; j < k; j++) {
-            patchTreeMap.put(patches[j].location, j);
-        }
-
-        // 2D array to store values added for one and two cows in each interval
-        long[][] valueAdded = new long[3][m + 1];
-        for (int j = 0; j < k; j++) {
-            // find the next cow in Nhoj's cows list
-            Map.Entry<Integer, Integer> nextNhojCowEntry =
-                nhojCowsTreeMap.ceilingEntry(patches[j].location);
-            int nextNhojCow =
-                nextNhojCowEntry == null ? m : nextNhojCowEntry.getValue();
-
-            // calculate values added for one and two cows in the interval
-            valueAdded[2][nextNhojCow] += patches[j].tastiness;
-            if (nextNhojCow == 0 || nextNhojCow == m) {
-                valueAdded[1][nextNhojCow] += patches[j].tastiness;
-            } else {
-                int johnCowLocation = Math.min(nhojCows[nextNhojCow],
-                                               (2 * patches[j].location) -
-                                                   nhojCows[nextNhojCow - 1]);
-                int extent = (johnCowLocation + nhojCows[nextNhojCow] + 1) / 2;
-                int farthestPatch = patchTreeMap.lowerEntry(extent).getValue();
-                valueAdded[1][nextNhojCow] = Math.max(
-                    valueAdded[1][nextNhojCow],
-                    tastinessSums[farthestPatch + 1] - tastinessSums[j]);
-            }
-        }
-
-        // combine values for one and two cows and sort the array
-        Long[] valueAddedOverall = new Long[2 * (m + 1)];
-        for (int j = 0; j <= m; j++) {
-            valueAddedOverall[2 * j] = valueAdded[1][j];
-            valueAddedOverall[(2 * j) + 1] =
-                valueAdded[2][j] - valueAdded[1][j];
-        }
-        Arrays.sort(valueAddedOverall);
-
-        // calculate the maximum total tastiness by summing the highest N values
-        long answer = 0;
-        for (int j = Math.max(0, valueAddedOverall.length - n);
-             j < valueAddedOverall.length; j++) {
-            answer += valueAddedOverall[j];
-        }
-
-        System.out.println(answer);
+        return value;
     }
 
-    // Class to represent a grassy patch
-    public static class Patch implements Comparable<Patch> {
-        final int location;
-        final long tastiness;
-
-        public Patch(int location, long tastiness) {
-            this.location = location;
-            this.tastiness = tastiness;
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(System.in))) {
+            int grass = read(input, 1, 200_000, "patch count");
+            int rivals = read(input, 1, 200_000, "rival count");
+            int cows = read(input, 1, 200_000, "new cow count");
+            Set<Integer> known = new HashSet<>();
+            Patch[] patches = new Patch[grass];
+            for (int i = 0; i < grass; i++) {
+                int point = read(input, 0, 1_000_000_000, "patch position");
+                int value = read(input, 0, 1_000_000_000, "patch value");
+                if (!known.add(point)) {
+                    throw new IllegalArgumentException("Repeated patch or rival position");
+                }
+                patches[i] = new Patch(point, value);
+            }
+            int[] enemy = new int[rivals];
+            for (int i = 0; i < rivals; i++) {
+                enemy[i] = read(input, 0, 1_000_000_000, "rival position");
+                if (!known.add(enemy[i])) {
+                    throw new IllegalArgumentException("Repeated patch or rival position");
+                }
+            }
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            System.out.println(maximumValue(patches, enemy, cows));
+        } catch (IllegalArgumentException | NoSuchElementException | UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
         }
+    }
 
-        @Override
-        public int compareTo(Patch other) {
-            return location - other.location;
+    private record Patch(int point, int value) {}
+
+    static long maximumValue(Patch[] patches, int[] enemy, int cows) {
+        Arrays.sort(patches, Comparator.comparingInt(Patch::point));
+        Arrays.sort(enemy);
+        List<Long> gains = new ArrayList<>();
+        int from = 0;
+        for (int gap = 0; gap <= enemy.length; gap++) {
+            int to = from;
+            long total = 0;
+            while (to < patches.length && (gap == enemy.length || patches[to].point() < enemy[gap])) {
+                total += patches[to++].value();
+            }
+            if (gap == 0 || gap == enemy.length) {
+                gains.add(total);
+            } else {
+                long best = bestWindow(patches, from, to, (long) enemy[gap] - enemy[gap - 1]);
+                gains.add(best);
+                gains.add(total - best);
+            }
+            from = to;
         }
+        gains.sort(Comparator.reverseOrder());
+        long answer = 0;
+        for (int i = 0; i < Math.min(cows, gains.size()); i++) {
+            answer += gains.get(i);
+        }
+        return answer;
+    }
+
+    private static long bestWindow(Patch[] patches, int from, int to, long gapLength) {
+        long best = 0;
+        long window = 0;
+        int left = from;
+        for (int right = from; right < to; right++) {
+            window += patches[right].value();
+            while (2L * (patches[right].point() - patches[left].point()) >= gapLength) {
+                window -= patches[left++].value();
+            }
+            best = Math.max(best, window);
+        }
+        return best;
     }
 }

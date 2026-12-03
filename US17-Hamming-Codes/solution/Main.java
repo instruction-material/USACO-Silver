@@ -1,91 +1,99 @@
-/*
-ID: roobeel1
-LANG: JAVA
-TASK: hamming
-*/
+import java.util.BitSet;
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-import java.io.*;
-import java.util.*;
-
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        // read input
-        BufferedReader br = new BufferedReader(new FileReader("hamming.in"));
-        StringTokenizer st = new StringTokenizer(br.readLine());
-
-        int numCodewords = Integer.parseInt(st.nextToken());
-        int bitLength = Integer.parseInt(st.nextToken());
-        int goalDist = Integer.parseInt(st.nextToken());
-
-        ArrayList<Integer> codewords = new ArrayList<Integer>();
-        codewords.add(0);
-        int codeword = 1;
-
-        while (codewords.size() < numCodewords) {
-            // compare this codeword to all of the other codewords to check if it's more than dist away from all of them
-            String codewordStr = Integer.toBinaryString(codeword);
-
-            boolean meetsCriteria = true;
-            for (int num : codewords) {
-                String codewordStr2 = Integer.toBinaryString(num);
-
-                // make sure codewordStr and codewordStr2 are the same length
-                int length =
-                    Math.max(codewordStr.length(), codewordStr2.length());
-                if (codewordStr.length() < length) {
-                    while (codewordStr.length() != length) {
-                        codewordStr = "0" + codewordStr;
-                    }
-                } else {
-                    while (codewordStr2.length() != length) {
-                        codewordStr2 = "0" + codewordStr2;
-                    }
-                }
-
-                // calculate Hamming distance
-                int dist = 0;
-                for (int i = 0; i < codewordStr.length(); i++) {
-                    if (codewordStr.charAt(i) != codewordStr2.charAt(i)) {
-                        dist++;
-                    }
-                }
-
-                if (dist < goalDist) {
-                    meetsCriteria = false;
-                    break;
-                }
-            }
-
-            if (meetsCriteria) {
-                codewords.add(codeword);
-            }
-
-            codeword++;
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
         }
+        return value;
+    }
 
-        // print output
-        PrintWriter out =
-            new PrintWriter(new BufferedWriter(new FileWriter("hamming.out")));
-
-        for (int i = 0; i < codewords.size(); i++) {
-            if (i % 10 == 0 && i != 0) {
-                out.print("\n");
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("hamming.in"))))) {
+            int count = read(input, 1, 64, "codeword count");
+            int bits = read(input, 1, 8, "bit width");
+            int distance = read(input, 1, 7, "minimum distance");
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
             }
-            out.print(codewords.get(i));
-            if ((i + 1) % 10 != 0 && i != codewords.size() - 1) {
-                out.print(" ");
+            if (count > 1 << bits || (count > 1 && distance > bits)) {
+                throw new IllegalArgumentException("No code fits these parameters");
+            }
+            int[] codes = codewords(count, bits, distance);
+            StringBuilder answer = new StringBuilder();
+            for (int i = 0; i < codes.length; i++) {
+                if (i > 0) {
+                    answer.append(i % 10 == 0 ? '\n' : ' ');
+                }
+                answer.append(codes[i]);
+            }
+            Files.writeString(Path.of("hamming.out"), answer.append('\n'));
+        } catch (IOException | IllegalArgumentException | NoSuchElementException | UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
+    }
+
+    static int[] codewords(int count, int bits, int distance) {
+        int limit = 1 << bits;
+        BitSet[] compatible = new BitSet[limit];
+        for (int a = 0; a < limit; a++) {
+            compatible[a] = new BitSet(limit);
+            for (int b = 0; b < limit; b++) {
+                if (Integer.bitCount(a ^ b) >= distance) {
+                    compatible[a].set(b);
+                }
             }
         }
-        out.print("\n");
+        int[] chosen = new int[count];
+        // XOR with the first word of any feasible code maps one word to zero
+        // and preserves all distances, so a lexicographically first code starts at zero.
+        if (count > 1 && !search(compatible[0], compatible, chosen, 1)) {
+            throw new IllegalArgumentException("No code fits these parameters");
+        }
+        return chosen;
+    }
 
-        out.close();
+    private static boolean search(BitSet candidates, BitSet[] compatible, int[] chosen, int size) {
+        int needed = chosen.length - size;
+        BitSet rest = (BitSet) candidates.clone();
+        while (rest.cardinality() >= needed && hasEnoughColors(rest, compatible, needed)) {
+            int next = rest.nextSetBit(0);
+            rest.clear(next);
+            chosen[size] = next;
+            if (needed == 1) {
+                return true;
+            }
+            BitSet later = (BitSet) rest.clone();
+            later.and(compatible[next]);
+            if (search(later, compatible, chosen, size + 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasEnoughColors(BitSet candidates, BitSet[] compatible, int needed) {
+        BitSet uncolored = (BitSet) candidates.clone();
+        for (int colors = 0; colors < needed; colors++) {
+            if (uncolored.isEmpty()) {
+                return false;
+            }
+            BitSet sameColor = (BitSet) uncolored.clone();
+            for (int vertex = sameColor.nextSetBit(0); vertex >= 0; vertex = sameColor.nextSetBit(0)) {
+                uncolored.clear(vertex);
+                sameColor.clear(vertex);
+                sameColor.andNot(compatible[vertex]);
+            }
+        }
+        return true;
     }
 }
