@@ -1,87 +1,91 @@
-/*
-ID: roobeel1
-LANG: JAVA
-TASK: ariprog
-*/
+import java.io.BufferedInputStream;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
-import java.io.*;
-import java.util.*;
-
-/**
- * @brief Solve the lesson problem using the provided input and output format
- */
 class Main {
-    /**
-   * @brief Read input, compute the answer, and write output
-   *
-   * @param args Command-line arguments
-   */
-    public static void main(String[] args) throws IOException {
-        BufferedReader in = new BufferedReader(new FileReader("ariprog.in"));
-        int n = Integer.parseInt(in.readLine());
-        int m = Integer.parseInt(in.readLine());
+    private static int read(Scanner input, int lower, int upper, String label) {
+        int value = input.nextInt();
+        if (value < lower || value > upper) {
+            throw new IllegalArgumentException("Invalid " + label);
+        }
+        return value;
+    }
 
-        // generate all of the bisquares with 0 <= p,q <= m
-        // to make the list easy to search through, create a list of booleans (the max value is 250^2 + 250^2)
+    public static void main(String[] args) {
+        try (Scanner input = new Scanner(new BufferedInputStream(
+                Files.newInputStream(Path.of("ariprog.in"))))) {
+            int length = read(input, 3, 25, "progression length");
+            int bound = read(input, 1, 250, "bisquare bound");
+            if (input.hasNext()) {
+                throw new IllegalArgumentException("Unexpected trailing input");
+            }
+            writeAnswer(length, bound);
+        } catch (IOException | IllegalArgumentException | NoSuchElementException |
+                 UnsupportedOperationException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+        }
+    }
 
-        boolean[] bisquares = new boolean[2 * 250 * 250 + 1];
-        for (int i = 0; i <= m; i++) {
-            for (int j = 0; j <= m; j++) {
-                bisquares[i * i + j * j] = true;
+    private static void writeAnswer(int length, int bound) throws IOException {
+        Path temporary = Files.createTempFile(Path.of("."), "ariprog-", ".tmp");
+        try {
+            try (BufferedWriter output = Files.newBufferedWriter(temporary)) {
+                writeProgressions(length, bound, output);
+            }
+            Files.move(temporary, Path.of("ariprog.out"), StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    static void writeProgressions(int length, int bound, BufferedWriter output) throws IOException {
+        int maximum = 2 * bound * bound;
+        boolean[] isBisquare = new boolean[maximum + 1];
+        for (int p = 0; p <= bound; p++) {
+            for (int q = p; q <= bound; q++) {
+                isBisquare[p * p + q * q] = true;
             }
         }
 
-        // check all of the arithmetic sequences of length n starting from 0 to m^2+m^2 to see if they are only composed of bisquares
+        int[] starts = new int[maximum + 1];
+        int count = 0;
+        for (int value = 0; value <= maximum; value++) {
+            if (isBisquare[value]) {
+                starts[count++] = value;
+            }
+        }
 
-        ArrayList<int[]> result = new ArrayList<int[]>();
-
-        for (int start = 0; start < 2 * m * m; start++) {
-            for (int diff = 1; diff < (2 * m * m - start) / (n - 1) + 1;
-                 diff++) {
-                boolean found = true;
-
-                for (int i = 0; i < n; i++) {
-                    int currNum = start + diff * i;
-
-                    if (!bisquares[currNum]) {
-                        found = false;
-                        break;
-                    }
+        boolean found = false;
+        for (int step = 1; step <= maximum / (length - 1); step++) {
+            int lastStart = maximum - (length - 1) * step;
+            for (int index = 0; index < count && starts[index] <= lastStart; index++) {
+                int start = starts[index];
+                // The endpoint eliminates most candidates before visiting the interior.
+                if (!isBisquare[start + (length - 1) * step]) {
+                    continue;
                 }
-
-                if (found) {
-                    int[] startDiff = {start, diff};
-                    result.add(startDiff);
+                int offset = 1;
+                while (offset < length - 1 && isBisquare[start + offset * step]) {
+                    offset++;
+                }
+                if (offset == length - 1) {
+                    output.write(Integer.toString(start));
+                    output.write(' ');
+                    output.write(Integer.toString(step));
+                    output.write('\n');
+                    found = true;
                 }
             }
         }
-
-        // sort and print result
-        Collections.sort(result, new Comparator<int[]>() {
-            public int compare(int[] o1, int[] o2) {
-                if (o1[1] < o2[1])
-                    return -1;
-                if (o1[1] > o2[1])
-                    return 1;
-                if (o1[0] < o2[0])
-                    return -1;
-                if (o1[0] > o2[0])
-                    return 1;
-                return 0;
-            }
-        });
-
-        PrintWriter out =
-            new PrintWriter(new BufferedWriter(new FileWriter("ariprog.out")));
-
-        if (result.size() == 0) {
-            out.println("NONE");
-        } else {
-            for (int[] arr : result) {
-                out.println(arr[0] + " " + arr[1]);
-            }
+        if (!found) {
+            output.write("NONE");
+            output.write('\n');
         }
-
-        out.close();
     }
 }
